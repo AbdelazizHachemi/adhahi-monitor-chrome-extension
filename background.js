@@ -6,6 +6,7 @@
 
 const CHECK_ALARM_NAME = "adhahi-check";
 const SITE_URL = "https://adhahi.dz/register";
+const API_URL = "https://adhahi.dz/api/v1/public/wilaya-quotas";
 
 // ─── Startup ─────────────────────────────────────────
 chrome.runtime.onInstalled.addListener(async () => {
@@ -60,10 +61,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.action === "checkNow") {
     runCheck().then((r) => sendResponse(r));
     return true;
-  }
-  if (msg.action === "testNotification") {
-    sendNotification(true);
-    sendResponse({ ok: true });
   }
 });
 
@@ -147,14 +144,11 @@ async function runCheck() {
 async function checkAvailabilityViaApi(targetWilaya, targetCode) {
   try {
     const code = (targetCode || "").toString().trim();
-    const res = await fetch("https://adhahi.dz/api/v1/public/wilaya-quotas", {
-      method: "GET",
-      cache: "no-store",
-    });
+    const res = await fetchJsonWithTimeout(API_URL, 12000, 2);
     if (!res.ok) {
       return { available: null, detail: "", error: `API ${res.status}` };
     }
-    const list = await res.json();
+    const list = res.json;
     if (!Array.isArray(list) || !list.length) {
       return { available: null, detail: "", error: "API empty response" };
     }
@@ -195,6 +189,36 @@ async function checkAvailabilityViaApi(targetWilaya, targetCode) {
   } catch (e) {
     return { available: null, detail: "", error: `API error: ${e.message}` };
   }
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs, retries) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      const text = await res.text();
+      let json = null;
+      try {
+        json = JSON.parse(text);
+      } catch (_e) {
+        // keep json null
+      }
+      clearTimeout(t);
+      return { ok: res.ok, status: res.status, json };
+    } catch (e) {
+      clearTimeout(t);
+      lastErr = e;
+      await sleep(400 + attempt * 400);
+    }
+  }
+  throw lastErr || new Error("fetch failed");
 }
 
 // ─── DOM reader (runs INSIDE the page tab) ───────────

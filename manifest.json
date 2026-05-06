@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Adhahi.dz — مراقب المواشي 🐑",
-  "version": "2.1",
+  "version": "2.2",
   "description": "يراقب توفر الأغنام على منصة adhahi.dz ويُنبهك فور الإتاحة بالإشعارات",
+  "homepage_url": "https://www.instagram.com/abdelaziz__hachemi/?hl=en",
   "permissions": ["alarms", "notifications", "storage", "scripting", "tabs"],
   "host_permissions": ["https://adhahi.dz/*"],
   "background": {

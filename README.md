@@ -1,11 +1,13 @@
-# 🐑 Adhahi Monitor — Real-Time Sheep Availability Tracker (v2.1 - FIXED!) ✅
+# 🐑 Adhahi Monitor — Chrome Extension
 
-**MAJOR FIX:** The extension was always showing sheep as available, even when they weren't. This has been COMPLETELY FIXED in v2.1!
-The detection algorithm now correctly checks for "حجز غير متوفر حالياً" (booking not available) text and unavailability indicators.
+Chrome extension to monitor sheep booking availability on `adhahi.dz` by wilaya and send desktop notifications when booking becomes available.
 
 ---
 
-A Chrome extension that monitors sheep availability for **Wilaya of Sidi Bel Abbès** on [adhahi.dz](https://adhahi.dz/register) and sends instant notifications when booking becomes available.
+The extension checks availability using:
+
+- **Primary**: public API endpoint (fast)
+- **Fallback**: reads the dropdown status from `adhahi.dz/register` (DOM scan)
 
 ## 📦 تثبيت الإضافة | Installation
 
@@ -42,7 +44,6 @@ A Chrome extension that monitors sheep availability for **Wilaya of Sidi Bel Abb
 
 - **فحص الآن**: فحص فوري بدون انتظار
 - **فتح الموقع**: يفتح adhahi.dz/register مباشرة
-- **اختبار الإشعار**: للتأكد أن الإشعارات تعمل
 
 ---
 
@@ -58,8 +59,8 @@ A Chrome extension that monitors sheep availability for **Wilaya of Sidi Bel Abb
 ## 🔧 ملاحظات تقنية
 
 - الإضافة تستخدم **Chrome Alarms API** للفحص الدوري
-- تتحقق من عدة نقاط API محتملة في adhahi.dz
-- إذا لم تجد API واضح، تحلل HTML الصفحة
+- تتحقق من API العام في `adhahi.dz`
+- إذا فشل الـ API، تستخدم فحص DOM من صفحة التسجيل كخطة بديلة
 - سجل آخر 50 فحص محفوظ محلياً
 - لا ترسل بياناتك لأي خادم خارجي
 
@@ -77,5 +78,21 @@ A Chrome extension that monitors sheep availability for **Wilaya of Sidi Bel Abb
 → قد يكون الموقع مؤقتاً غير متاح، ستعاود المحاولة تلقائياً
 
 ---
+
+## 📦 Chrome Web Store packaging (important)
+
+When uploading to Chrome Web Store, zip **only** these files/folders:
+
+- `manifest.json`
+- `background.js`
+- `popup.html`
+- `popup.js`
+- `icons/`
+
+Do **not** include: `.env`, `node_modules/`, bot/relay files, or any secrets.
+
+## 🔐 Privacy policy
+
+See `PRIVACY_POLICY.md`.
 
 🇩🇿 بالتوفيق في حجز أغنامك! Good luck getting your sheep! Bonne chance! 🐑✨
