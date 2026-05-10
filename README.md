@@ -54,6 +54,11 @@ Create `.env` in the project root:
 TELEGRAM_BOT_TOKEN=your_bot_token
 CHECK_INTERVAL_SECONDS=30
 BOT_HEALTH_PORT=3847
+ADHAHI_FETCH_TIMEOUT_SEC=45
+# If adhahi.dz times out from your network or from the cloud, run a tiny relay at home and set:
+# QUOTAS_RELAY_URL=http://YOUR_HOME_IP:8788/quotas
+# RELAY_TOKEN=shared_secret
+# Optional last resort (often rate-limited): ADHAHI_USE_JINA=1
 UPSTASH_REDIS_REST_URL=your_redis_url
 UPSTASH_REDIS_REST_TOKEN=your_redis_token
 ```

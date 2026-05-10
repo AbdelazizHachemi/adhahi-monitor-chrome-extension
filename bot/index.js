@@ -4,6 +4,7 @@ const TelegramBot = require("node-telegram-bot-api");
 const { execFile } = require("child_process");
 const https = require("https");
 const http = require("http");
+const { URL } = require("url");
 const { Redis } = require("@upstash/redis");
 const { WILAYAS } = require("./wilayas");
 
@@ -12,6 +13,13 @@ if (!TOKEN) { console.error("Missing TELEGRAM_BOT_TOKEN"); process.exit(1); }
 
 const CHECK_INTERVAL = (parseInt(process.env.CHECK_INTERVAL_SECONDS, 10) || 30) * 1000;
 const API_URL = "https://adhahi.dz/api/v1/public/wilaya-quotas";
+const FETCH_TIMEOUT_SEC = Math.min(
+  120,
+  Math.max(12, parseInt(process.env.ADHAHI_FETCH_TIMEOUT_SEC || "45", 10)),
+);
+const FETCH_TIMEOUT_MS = FETCH_TIMEOUT_SEC * 1000;
+let lastApiFailureLogAt = 0;
+const API_FAILURE_LOG_INTERVAL_MS = 120_000;
 const WILAYAS_PER_PAGE = 10;
 /** Telegram inline button text max ~64 chars; LTR mark fixes RTL clients hiding "code — name". */
 function wilayaButtonLabel(w) {
@@ -63,64 +71,168 @@ async function saveUsers() {
 }
 
 // ─── API fetching (multi-transport, resilient) ──────────────────────
-function fetchWithCurl(url, timeoutSec = 20) {
+function shortErr(e) {
+  let m = (e && e.message) ? e.message : String(e);
+  m = m.replace(/\s+/g, " ").trim();
+  return m.length > 160 ? `${m.slice(0, 157)}…` : m;
+}
+
+/** Optional home relay (residential IP): QUOTAS_RELAY_URL + RELAY_TOKEN */
+function fetchJsonHttp(urlStr, opts = {}) {
   return new Promise((resolve, reject) => {
+    let u;
+    try {
+      u = new URL(urlStr);
+    } catch (e) {
+      return reject(e);
+    }
+    const isHttps = u.protocol === "https:";
+    const lib = isHttps ? https : http;
+    const headers = {
+      Accept: "application/json",
+      "User-Agent": "adhahi-bot/1",
+      ...(opts.bearer ? { Authorization: `Bearer ${opts.bearer}` } : {}),
+    };
+    const reqOpts = {
+      hostname: u.hostname,
+      port: u.port || (isHttps ? 443 : 80),
+      path: `${u.pathname}${u.search}`,
+      method: "GET",
+      headers,
+      timeout: FETCH_TIMEOUT_MS,
+      ...(isHttps ? { insecureHTTPParser: true } : {}),
+    };
+    const req = lib.request(reqOpts, (res) => {
+      let body = "";
+      res.on("data", (c) => (body += c));
+      res.on("end", () => {
+        try {
+          resolve(JSON.parse(body));
+        } catch (e) {
+          reject(new Error(`relay parse: ${body.slice(0, 120)}`));
+        }
+      });
+    });
+    req.on("error", reject);
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("http timeout"));
+    });
+    req.end();
+  });
+}
+
+function fetchWithCurl(url, timeoutSec = FETCH_TIMEOUT_SEC) {
+  return new Promise((resolve, reject) => {
+    const connectT = Math.min(20, Math.max(8, Math.floor(timeoutSec / 2)));
     const args = [
-      "-sS", "--max-time", String(timeoutSec),
-      "--retry", "2", "--retry-delay", "3", "--retry-all-errors",
+      "-sS",
+      "--connect-timeout", String(connectT),
+      "--max-time", String(timeoutSec),
+      "--retry", "0",
       "-H", "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
       "-H", "Accept: application/json",
       url,
     ];
     execFile("curl", args, { maxBuffer: 5 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) return reject(new Error(`curl: ${err.message} | ${stderr}`));
-      try { resolve(JSON.parse(stdout)); }
-      catch (e) { reject(new Error(`curl parse: ${stdout.substring(0, 200)}`)); }
+      if (err) {
+        const tail = (stderr || "").split("\n").filter(Boolean).slice(-1)[0] || err.message;
+        return reject(new Error(`curl: ${tail}`));
+      }
+      try {
+        resolve(JSON.parse(stdout));
+      } catch (e) {
+        reject(new Error(`curl parse: ${stdout.substring(0, 200)}`));
+      }
     });
   });
 }
 
-function fetchWithNodeHttps(url, timeoutMs = 20000) {
+function fetchWithNodeHttps(url, timeoutMs = FETCH_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
     const req = https.request(url, { insecureHTTPParser: true, timeout: timeoutMs }, (res) => {
       let body = "";
       res.on("data", (c) => (body += c));
       res.on("end", () => {
-        try { resolve(JSON.parse(body)); }
-        catch (e) { reject(new Error(`https parse: ${body.substring(0, 200)}`)); }
+        try {
+          resolve(JSON.parse(body));
+        } catch (e) {
+          reject(new Error(`https parse: ${body.substring(0, 200)}`));
+        }
       });
     });
     req.on("error", reject);
-    req.on("timeout", () => { req.destroy(); reject(new Error("https timeout")); });
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("https timeout"));
+    });
     req.end();
   });
 }
 
-async function fetchAvailabilityMap() {
-  const transports = [
-    { name: "curl", fn: () => fetchWithCurl(API_URL) },
-    { name: "node-https", fn: () => fetchWithNodeHttps(API_URL) },
-  ];
+/** Last resort: fetches via r.jina.ai (set ADHAHI_USE_JINA=1). Unreliable; may rate-limit. */
+function fetchWithJinaProxy(targetHttpsUrl) {
+  const jinaUrl = `https://r.jina.ai/${targetHttpsUrl}`;
+  return fetchWithNodeHttps(jinaUrl, FETCH_TIMEOUT_MS);
+}
 
+function listToMap(list) {
+  if (!Array.isArray(list)) throw new Error("Response is not an array");
+  const map = {};
+  for (const w of list) {
+    const code = String(w.wilayaCode || w.code || "").padStart(2, "0");
+    if (code) {
+      map[code] = {
+        available: Boolean(w.available),
+        nameAr: w.wilayaNameAr || w.nameAr || "",
+        nameFr: w.wilayaNameFr || w.nameFr || "",
+      };
+    }
+  }
+  return map;
+}
+
+async function fetchAvailabilityMap() {
+  const transports = [];
+  const relay = process.env.QUOTAS_RELAY_URL;
+  if (relay) {
+    transports.push({
+      name: "relay",
+      fn: () => fetchJsonHttp(relay, { bearer: process.env.RELAY_TOKEN || undefined }),
+    });
+  }
+  transports.push(
+    { name: "curl-direct", fn: () => fetchWithCurl(API_URL) },
+    { name: "node-https-direct", fn: () => fetchWithNodeHttps(API_URL) },
+  );
+  if (process.env.ADHAHI_USE_JINA === "1") {
+    transports.push({ name: "jina-proxy", fn: () => fetchWithJinaProxy(API_URL) });
+  }
+
+  const errors = [];
+  let used = null;
   for (const t of transports) {
     try {
       const list = await t.fn();
-      if (!Array.isArray(list)) throw new Error("Response is not an array");
-      const map = {};
-      for (const w of list) {
-        const code = String(w.wilayaCode || w.code || "").padStart(2, "0");
-        if (code) {
-          map[code] = {
-            available: Boolean(w.available),
-            nameAr: w.wilayaNameAr || w.nameAr || "",
-            nameFr: w.wilayaNameFr || w.nameFr || "",
-          };
-        }
+      const map = listToMap(list);
+      used = t.name;
+      if (errors.length) {
+        console.log(`[API] OK via ${used} (after ${errors.length} failed transport(s))`);
       }
       return map;
     } catch (e) {
-      console.warn(`[API] ${t.name} failed:`, e.message);
+      errors.push(`${t.name}: ${shortErr(e)}`);
     }
+  }
+
+  const now = Date.now();
+  if (now - lastApiFailureLogAt >= API_FAILURE_LOG_INTERVAL_MS) {
+    lastApiFailureLogAt = now;
+    console.warn(
+      "[API] All transports failed (next summary in 2min). " +
+      errors.join(" · ") +
+      (relay ? "" : " · Tip: set QUOTAS_RELAY_URL to a small proxy on your home PC if direct calls time out."),
+    );
   }
   return null;
 }
