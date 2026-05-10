@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 bot/node_modules/
+relay/package-lock.json
 package-lock.json
 bot/package-lock.json
 

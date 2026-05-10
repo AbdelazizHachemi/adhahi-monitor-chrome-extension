@@ -13,6 +13,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
+      - key: WEB_CONCURRENCY
+        value: "1"
       - key: CHECK_INTERVAL_SECONDS
         value: "30"
       - key: TELEGRAM_BOT_TOKEN

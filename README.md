@@ -97,6 +97,29 @@ There is **no guarantee** that Algerian IP ranges are allowed; blocking is often
 
 **Practical approach:** deploy the bot on any VPS, then from that machine run `curl -sS --max-time 20 https://adhahi.dz/api/v1/public/wilaya-quotas | head -c 200`. If you get JSON, you are good; if timeout or HTML error, that IP is blocked.
 
+### Home relay (recommended when Render times out to adhahi.dz)
+
+1. On your **home PC** (where `curl https://adhahi.dz/...` works), in the repo root create/update `.env` with a long random `RELAY_TOKEN` (same value you will set on Render).
+2. Install and run the relay:
+
+```bash
+cd relay
+npm install
+npm start
+```
+
+By default it listens on **http://0.0.0.0:8788** — `GET /quotas` requires `Authorization: Bearer <RELAY_TOKEN>` or header **`X-Relay-Token: <RELAY_TOKEN>`**.
+
+3. Expose it to the internet with **ngrok** (or Cloudflare Tunnel, etc.):
+
+```bash
+ngrok http 8788
+```
+
+4. On **Render**, set **`QUOTAS_RELAY_URL`** to the public HTTPS URL ending in `/quotas` (e.g. `https://abc123.ngrok-free.app/quotas`) and **`RELAY_TOKEN`** to the **same** secret. Redeploy the bot.
+
+The bot already tries the relay **before** direct `adhahi.dz` calls. `render.yaml` includes **`WEB_CONCURRENCY=1`** to avoid duplicate Node workers spamming logs or Telegram.
+
 ---
 
 ## Chrome Web Store — shipping an update
@@ -117,4 +140,4 @@ There is **no guarantee** that Algerian IP ranges are allowed; blocking is often
 - The Chrome extension stores settings locally in your browser
 - The Telegram bot stores only your chat ID and selected wilaya in Redis
 - No personal data is collected or shared
-- Network requests go only to `adhahi.dz` and `api.telegram.org`
+- Network requests go to `adhahi.dz`, `api.telegram.org`, and optionally your **relay** URL if configured

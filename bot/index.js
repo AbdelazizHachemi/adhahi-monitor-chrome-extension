@@ -114,7 +114,12 @@ function fetchJsonHttp(urlStr, opts = {}) {
     const headers = {
       Accept: "application/json",
       "User-Agent": "adhahi-bot/1",
-      ...(opts.bearer ? { Authorization: `Bearer ${opts.bearer}` } : {}),
+      ...(opts.bearer
+        ? {
+            Authorization: `Bearer ${opts.bearer}`,
+            "X-Relay-Token": opts.bearer,
+          }
+        : {}),
     };
     const reqOpts = {
       hostname: u.hostname,
@@ -252,9 +257,9 @@ async function fetchAvailabilityMap() {
   if (now - lastApiFailureLogAt >= API_FAILURE_LOG_INTERVAL_MS) {
     lastApiFailureLogAt = now;
     console.warn(
-      "[API] All transports failed (next summary in 2min). " +
+      `[API] All transports failed (pid ${process.pid}; next summary in 2min). ` +
       errors.join(" · ") +
-      (relay ? "" : " · Tip: set QUOTAS_RELAY_URL to a small proxy on your home PC if direct calls time out."),
+      (relay ? "" : " · Tip: run relay/ at home + ngrok, set QUOTAS_RELAY_URL on Render."),
     );
   }
   return null;
