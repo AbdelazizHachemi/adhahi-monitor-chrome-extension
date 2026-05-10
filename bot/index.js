@@ -11,6 +11,29 @@ const { WILAYAS } = require("./wilayas");
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 if (!TOKEN) { console.error("Missing TELEGRAM_BOT_TOKEN"); process.exit(1); }
 
+/** Never log raw token (Render logs are not private). */
+function redactSecrets(line) {
+  let s = String(line);
+  if (TOKEN.length > 8) s = s.split(TOKEN).join("<BOT_TOKEN>");
+  return s.replace(/\d{6,}:[A-Za-z0-9_-]{25,}/g, "<BOT_TOKEN>");
+}
+
+function safeLogErr(prefix, err) {
+  const msg = err && err.message ? err.message : String(err);
+  console.error(prefix, redactSecrets(msg).slice(0, 400));
+}
+
+process.on("unhandledRejection", (reason) => {
+  const text = reason instanceof Error ? reason.message : String(reason);
+  console.error("[Bot] unhandledRejection:", redactSecrets(text).slice(0, 400));
+});
+process.on("uncaughtException", (err) => {
+  console.error("[Bot] uncaughtException:", redactSecrets(err.message || String(err)).slice(0, 400));
+});
+
+let last401LogAt = 0;
+const LOG_401_INTERVAL_MS = 5 * 60 * 1000;
+
 const CHECK_INTERVAL = (parseInt(process.env.CHECK_INTERVAL_SECONDS, 10) || 30) * 1000;
 const API_URL = "https://adhahi.dz/api/v1/public/wilaya-quotas";
 const FETCH_TIMEOUT_SEC = Math.min(
@@ -250,11 +273,20 @@ bot.on("polling_error", (err) => {
   const msg = err.message || "";
   if (msg.includes("409 Conflict")) {
     console.error("[Bot] Another instance is running with this token! Stop it first.");
-  } else if (msg.includes("ETELEGRAM: 401")) {
-    console.error("[Bot] Invalid token. Check TELEGRAM_BOT_TOKEN.");
-  } else {
-    console.error("[Bot] Polling error:", msg.substring(0, 200));
+    return;
   }
+  if (msg.includes("ETELEGRAM: 401") || msg.includes("401 Unauthorized")) {
+    const now = Date.now();
+    if (now - last401LogAt >= LOG_401_INTERVAL_MS) {
+      last401LogAt = now;
+      console.error(
+        "[Bot] Telegram 401 Unauthorized — TELEGRAM_BOT_TOKEN on this server is wrong, revoked, or has a typo. " +
+        "Update it in Render → Environment (no quotes/spaces), redeploy, and revoke the old token in @BotFather if it leaked.",
+      );
+    }
+    return;
+  }
+  console.error("[Bot] Polling error:", redactSecrets(msg).substring(0, 200));
 });
 
 // Commands from the Telegram menu are sent as /cmd@BotUsername — match that.
@@ -268,7 +300,7 @@ bot.setMyCommands([
   { command: "wilaya", description: "اختيار الولاية (أزرار)" },
   { command: "status", description: "حالة الحجز الآن" },
   { command: "stop", description: "إيقاف التنبيهات" },
-]).catch((e) => console.warn("[Bot] setMyCommands failed:", e.message));
+]).catch((e) => safeLogErr("[Bot] setMyCommands failed:", e));
 
 // ─── Commands ───────────────────────────────────────────────────────
 
@@ -287,7 +319,7 @@ bot.onText(RE_START, (msg) => {
     parse_mode: "Markdown",
     reply_markup: kb.reply_markup,
   }).catch((e) => {
-    console.error("[Bot] /start send failed:", e.message);
+    safeLogErr("[Bot] /start send failed:", e);
     bot.sendMessage(chatId, "مرحباً! استخدم /wilaya لعرض قائمة الولايات.");
   });
 });
@@ -320,10 +352,11 @@ async function sendWilayaPicker(chatId) {
   try {
     await bot.sendMessage(chatId, text, kb);
   } catch (e) {
-    console.error("[Bot] sendWilayaPicker failed:", e.message);
+    safeLogErr("[Bot] sendWilayaPicker failed:", e);
+    const detail = (e.response && e.response.body && e.response.body.description) || e.message || "";
     await bot.sendMessage(chatId,
       "تعذر عرض قائمة الأزرار. جرّب من محادثة خاصة مع البوت (ليس مجموعة) أو حدّث تيليجرام.\n" +
-      `تفاصيل: ${(e.response && e.response.body && e.response.body.description) || e.message}`
+      `تفاصيل: ${redactSecrets(String(detail)).slice(0, 200)}`
     );
   }
 }
@@ -350,7 +383,7 @@ bot.on("callback_query", async (query) => {
         ...buildWilayaKeyboard(page),
       });
     } catch (e) {
-      console.warn("[Bot] editMessageText (page):", e.message);
+      console.warn("[Bot] editMessageText (page):", redactSecrets(e.message || String(e)));
     }
     await bot.answerCallbackQuery(query.id);
     return;
@@ -462,7 +495,7 @@ async function monitorLoop() {
       user.lastNotified = now;
       await saveUsers();
     } catch (e) {
-      console.warn(`[Notify] Failed for ${chatId}:`, e.message);
+      console.warn(`[Notify] Failed for ${chatId}:`, redactSecrets(e.message || String(e)));
       if (e.message && e.message.includes("403")) {
         user.active = false;
         await saveUsers();

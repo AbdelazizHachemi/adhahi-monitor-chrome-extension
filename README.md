@@ -76,6 +76,8 @@ pm2 save
 
 **Ports:** the bot listens on **`3847`** by default so it does not collide with common local apps on port 3000. Set `BOT_HEALTH_PORT` or `HEALTH_PORT` to override. On PaaS hosts (Render, Railway, etc.) the platform usually sets `PORT`; that value is used when `BOT_HEALTH_PORT` / `HEALTH_PORT` are unset, so the health server still binds correctly in production.
 
+**Telegram token:** set `TELEGRAM_BOT_TOKEN` only in the host’s environment (e.g. Render → **Environment**). Never commit it to Git. If it ever appears in logs or chat, revoke it in **@BotFather** and create a new token.
+
 **Extension interval:** the popup uses `periodInMinutes: 0.5` for a 30-second alarm. That requires a recent Chrome (roughly **120+**); older Chrome may round alarms up to **1 minute**.
 
 ### Why local deployment?
