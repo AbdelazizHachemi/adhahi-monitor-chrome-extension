@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+bot/node_modules/
+package-lock.json
+bot/package-lock.json
+
+# Environment & secrets
+.env
+
+# Data
+bot-data.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local copies / archives (not part of the published extension + bot)
+adhahi-v2/
+*.zip

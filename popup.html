@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Adhahi Monitor</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap");
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #0a0e1a;
+        --surface: #111827;
+        --card: #1a2235;
+        --border: #2a3550;
+        --green: #22c55e;
+        --green-dim: #166534;
+        --amber: #f59e0b;
+        --red: #ef4444;
+        --blue: #3b82f6;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #10b981;
+      }
+
+      body {
+        width: 360px;
+        min-height: 480px;
+        background: var(--bg);
+        font-family: "Cairo", sans-serif;
+        color: var(--text);
+        overflow: hidden;
+      }
+
+      /* ─── Header ─── */
+      .header {
+        background: linear-gradient(
+          135deg,
+          #0f3460 0%,
+          #16213e 50%,
+          #1a1a2e 100%
+        );
+        padding: 20px 18px 16px;
+        position: relative;
+        border-bottom: 1px solid var(--border);
+      }
+      .header::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: linear-gradient(
+          90deg,
+          var(--accent),
+          var(--blue),
+          var(--accent)
+        );
+        background-size: 200% 100%;
+        animation: shimmer 3s linear infinite;
+      }
+      @keyframes shimmer {
+        0% {
+          background-position: 200% 0;
+        }
+        100% {
+          background-position: -200% 0;
+        }
+      }
+
+      .header-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 4px;
+      }
+      .sheep-icon {
+        font-size: 28px;
+        animation: bounce 2s ease-in-out infinite;
+      }
+      @keyframes bounce {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-4px);
+        }
+      }
+      .header h1 {
+        font-size: 18px;
+        font-weight: 900;
+        color: #fff;
+        line-height: 1.2;
+      }
+      .header h1 span {
+        color: var(--accent);
+      }
+      .subtitle {
+        font-size: 11px;
+        color: var(--muted);
+        margin-right: 38px;
+        letter-spacing: 0.3px;
+      }
+      .author-line {
+        font-size: 10px;
+        color: #cbd5e1;
+        margin-right: 38px;
+        margin-top: 4px;
+      }
+      .author-line a {
+        color: #93c5fd;
+        text-decoration: none;
+      }
+      .author-line a:hover {
+        text-decoration: underline;
+      }
+
+      /* ─── Wilaya badge ─── */
+      .wilaya-badge {
+        margin: 14px 16px 0;
+        background: linear-gradient(135deg, var(--green-dim), #14532d);
+        border: 1px solid var(--green);
+        border-radius: 10px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .wilaya-badge .icon {
+        font-size: 20px;
+      }
+      .wilaya-badge .text {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--green);
+      }
+      .wilaya-badge .sub {
+        font-size: 10px;
+        color: #86efac;
+        margin-top: 1px;
+      }
+
+      /* ─── Status card ─── */
+      .status-card {
+        margin: 12px 16px 0;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .status-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .status-label {
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .status-pill {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .pill-checking {
+        background: rgba(59, 130, 246, 0.15);
+        color: var(--blue);
+        border: 1px solid rgba(59, 130, 246, 0.3);
+      }
+      .pill-available {
+        background: rgba(34, 197, 94, 0.15);
+        color: var(--green);
+        border: 1px solid rgba(34, 197, 94, 0.3);
+      }
+      .pill-waiting {
+        background: rgba(148, 163, 184, 0.1);
+        color: var(--muted);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+      }
+      .pill-error {
+        background: rgba(245, 158, 11, 0.15);
+        color: var(--amber);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .dot.pulse {
+        animation: pulse 1.5s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.4;
+          transform: scale(0.7);
+        }
+      }
+
+      .last-check {
+        font-size: 10px;
+        color: var(--muted);
+      }
+      .method-info {
+        font-size: 9px;
+        color: #4b5563;
+        margin-top: 4px;
+        word-break: break-all;
+        font-family: monospace;
+      }
+
+      /* ─── Stats row ─── */
+      .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin: 10px 16px 0;
+      }
+      .stat-box {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        text-align: center;
+      }
+      .stat-num {
+        font-size: 22px;
+        font-weight: 900;
+        color: var(--text);
+      }
+      .stat-lbl {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      /* ─── Controls ─── */
+      .controls {
+        margin: 12px 16px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .control-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 14px;
+      }
+      .control-label {
+        font-size: 12px;
+        color: var(--text);
+        font-weight: 600;
+      }
+      .control-sub {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 1px;
+      }
+
+      /* Toggle */
+      .toggle {
+        position: relative;
+        width: 40px;
+        height: 22px;
+        cursor: pointer;
+      }
+      .toggle input {
+        display: none;
+      }
+      .toggle-track {
+        position: absolute;
+        inset: 0;
+        background: #374151;
+        border-radius: 11px;
+        transition: background 0.2s;
+      }
+      .toggle input:checked ~ .toggle-track {
+        background: var(--accent);
+      }
+      .toggle-thumb {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        width: 16px;
+        height: 16px;
+        background: white;
+        border-radius: 50%;
+        transition: right 0.2s;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      }
+      .toggle input:checked ~ .toggle-thumb {
+        right: 21px;
+      }
+
+      /* Interval selector */
+      .interval-select {
+        background: #1e293b;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text);
+        font-family: "Cairo", sans-serif;
+        font-size: 12px;
+        padding: 3px 6px;
+        cursor: pointer;
+      }
+      .interval-select:focus {
+        outline: none;
+        border-color: var(--accent);
+      }
+
+      /* ─── Buttons ─── */
+      .btn-row {
+        display: flex;
+        gap: 8px;
+        margin: 10px 16px 0;
+      }
+      .btn {
+        flex: 1;
+        padding: 9px 12px;
+        border-radius: 9px;
+        border: none;
+        font-family: "Cairo", sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.15s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+      }
+      .btn:active {
+        transform: scale(0.96);
+      }
+      .btn-primary {
+        background: linear-gradient(135deg, var(--accent), var(--blue));
+        color: white;
+      }
+      .btn-primary:hover {
+        filter: brightness(1.1);
+      }
+      .btn-secondary {
+        background: var(--card);
+        border: 1px solid var(--border);
+        color: var(--muted);
+      }
+      .btn-secondary:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      /* ─── History ─── */
+      .section-title {
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        padding: 10px 16px 4px;
+      }
+      .history-list {
+        margin: 0 16px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        max-height: 100px;
+        overflow-y: auto;
+      }
+      .history-list::-webkit-scrollbar {
+        width: 3px;
+      }
+      .history-list::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .history-list::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 2px;
+      }
+      .history-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 12px;
+        border-bottom: 1px solid rgba(42, 53, 80, 0.5);
+        font-size: 10px;
+      }
+      .history-item:last-child {
+        border-bottom: none;
+      }
+      .history-time {
+        color: var(--muted);
+      }
+      .history-status {
+        font-weight: 700;
+      }
+      .his-ok {
+        color: var(--green);
+      }
+      .his-no {
+        color: var(--muted);
+      }
+      .his-err {
+        color: var(--amber);
+      }
+
+      /* ─── Footer ─── */
+      .footer {
+        text-align: center;
+        padding: 10px 16px 14px;
+        font-size: 9px;
+        color: #374151;
+      }
+
+      /* ─── Available alert ─── */
+      .alert-banner {
+        display: none;
+        margin: 10px 16px 0;
+        background: linear-gradient(
+          135deg,
+          rgba(22, 197, 94, 0.2),
+          rgba(16, 185, 129, 0.1)
+        );
+        border: 1px solid var(--green);
+        border-radius: 12px;
+        padding: 12px 14px;
+        text-align: center;
+        animation: alertPulse 1s ease-in-out infinite alternate;
+      }
+      @keyframes alertPulse {
+        from {
+          box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.3);
+        }
+        to {
+          box-shadow: 0 0 12px 4px rgba(34, 197, 94, 0.15);
+        }
+      }
+      .alert-banner.show {
+        display: block;
+      }
+      .alert-banner .alert-title {
+        font-size: 14px;
+        font-weight: 900;
+        color: var(--green);
+      }
+      .alert-banner .alert-sub {
+        font-size: 11px;
+        color: #86efac;
+        margin-top: 4px;
+      }
+
+      /* Loading spinner */
+      .spinner {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border: 2px solid rgba(59, 130, 246, 0.3);
+        border-top-color: var(--blue);
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Header -->
+    <div class="header">
+      <div class="header-top">
+        <span class="sheep-icon">🐑</span>
+        <div>
+          <h1>Adhahi<span>.dz</span> Monitor</h1>
+        </div>
+      </div>
+      <div class="subtitle">مراقب توفر الأغنام · Aïd El-Adha 2026</div>
+      <div class="author-line">Author: Hachemi Abdelaziz</div>
+      <div class="author-line">
+        <a
+          href="https://www.instagram.com/abdelaziz__hachemi/?hl=en"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Instagram</a
+        >
+      </div>
+    </div>
+
+    <!-- Wilaya Config -->
+    <div class="wilaya-badge" id="wilayaConfig">
+      <span class="icon">📍</span>
+      <div>
+        <div class="text">
+          <select
+            id="wilayaSelect"
+            style="
+              width: 190px;
+              font-size: 13px;
+              padding: 2px 6px;
+              border-radius: 6px;
+              border: 1px solid #ccc;
+              direction: rtl;
+              background: #fff;
+              color: #111;
+            "
+          >
+            <option value="">اختر الولاية...</option>
+          </select>
+        </div>
+        <div class="sub" id="wilayaSub">المنطقة المراقبة · Zone surveillée</div>
+      </div>
+    </div>
+
+    <!-- Available Alert -->
+    <div class="alert-banner" id="alertBanner">
+      <div class="alert-title">🎉 الأغنام متاحة الآن!</div>
+      <div class="alert-sub">اضغط على زر التسجيل فوراً ⬇️</div>
+    </div>
+
+    <!-- Status Card -->
+    <div class="status-card">
+      <div class="status-row">
+        <div>
+          <div class="status-label">الحالة · Statut</div>
+          <div class="last-check" id="lastCheckTime">لم يتم الفحص بعد</div>
+        </div>
+        <div class="status-pill pill-waiting" id="statusPill">
+          <div class="dot"></div>
+          <span id="statusText">في الانتظار</span>
+        </div>
+      </div>
+      <div class="method-info" id="methodInfo"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-num" id="checkCount">0</div>
+        <div class="stat-lbl">إجمالي الفحوصات</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="nextCheck">—</div>
+        <div class="stat-lbl">الفحص القادم (دقيقة)</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="control-row">
+        <div>
+          <div class="control-label">تفعيل المراقبة</div>
+          <div class="control-sub">Activer la surveillance</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="enableToggle" />
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+      <div class="control-row">
+        <div>
+          <div class="control-label">فترة الفحص</div>
+          <div class="control-sub">Intervalle de vérification</div>
+        </div>
+        <select class="interval-select" id="intervalSelect">
+          <option value="0.5" selected>كل 30 ثانية</option>
+          <option value="1">كل دقيقة</option>
+          <option value="2">كل دقيقتين</option>
+          <option value="5">كل 5 دقائق</option>
+          <option value="10">كل 10 دقائق</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="btn-row">
+      <button class="btn btn-primary" id="checkNowBtn">
+        <span>🔍</span> فحص الآن
+      </button>
+      <button class="btn btn-secondary" id="openSiteBtn">
+        <span>🌐</span> فتح الموقع
+      </button>
+    </div>
+    <!-- History -->
+    <div class="section-title">آخر الفحوصات · Historique</div>
+    <div class="history-list" id="historyList">
+      <div class="history-item">
+        <span class="history-time">—</span>
+        <span class="history-status his-no">لا يوجد سجل بعد</span>
+      </div>
+    </div>
+
+    <div class="footer">adhahi.dz Monitor v1.0 · Aïd El-Adha 2026 🇩🇿</div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

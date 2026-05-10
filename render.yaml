@@ -1,0 +1,23 @@
+# Render Blueprint — https://render.com/docs/infrastructure-as-code
+# After connect: set secret env vars in the dashboard (TELEGRAM_BOT_TOKEN, Upstash).
+services:
+  - type: web
+    name: adhahi-telegram-bot
+    runtime: node
+    region: frankfurt
+    plan: free
+    rootDir: bot
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: CHECK_INTERVAL_SECONDS
+        value: "30"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
